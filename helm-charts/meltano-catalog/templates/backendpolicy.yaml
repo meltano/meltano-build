@@ -1,0 +1,26 @@
+{{- /*
+  Cloud Armor on the catalog backend behind the GKE Gateway.
+
+  The GKE Gateway controller owns the Load Balancer backend service, so a
+  security policy set on it directly (gcloud) is not durable. Attach it with a
+  GCPBackendPolicy instead. The Cloud Armor policy itself lives in GCP
+  (gcloud / Terraform); this only attaches it by name.
+*/ -}}
+{{- if and .Values.gateway.enabled .Values.gateway.securityPolicy }}
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: {{ include "meltano-catalog.fullname" . }}-armor
+  labels:
+    app.kubernetes.io/name: {{ include "meltano-catalog.name" . }}
+    helm.sh/chart: {{ include "meltano-catalog.chart" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  default:
+    securityPolicy: {{ .Values.gateway.securityPolicy | quote }}
+  targetRef:
+    group: ""
+    kind: Service
+    name: {{ include "meltano-catalog.fullname" . }}-{{ .Values.appService.name }}
+{{- end }}

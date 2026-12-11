@@ -1,11 +1,42 @@
 {{- if .Values.rbac.create -}}
 {{- $serviceName := include "meltano-catalog.fullname" . -}}
 
-{{- if and .Values.appService.dataflowTasksNamespace (ne .Values.appService.dataflowTasksNamespace .Release.Namespace) }}
+{{- $tasksNamespace := .Values.appService.dataflowTasksNamespace | default .Release.Namespace -}}
+
+{{- if ne $tasksNamespace .Release.Namespace }}
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: {{ .Values.appService.dataflowTasksNamespace }}
+  name: {{ $tasksNamespace }}
+  {{- with .Values.appService.dataflowTasksPodSecurity }}
+  {{- /*
+    Pod Security Admission. Task pods run customer code, so the namespace must at
+    least refuse privileged pods, hostPath, hostNetwork and the like (baseline).
+  */}}
+  labels:
+    pod-security.kubernetes.io/enforce: {{ .enforce | quote }}
+    pod-security.kubernetes.io/warn: {{ .warn | quote }}
+    pod-security.kubernetes.io/audit: {{ .warn | quote }}
+  {{- end }}
+---
+{{- end }}
+
+{{- with .Values.appService.dataflowTasksPodServiceAccountName }}
+# The identity task pods run as. Task pods run customer code, so this account
+# has no RoleBinding and never mounts an API token: a task pod must not be able
+# to reach the Kubernetes API. Only the catalog (see the dataflow-tasks binding
+# below) manages task pods.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ . }}
+  namespace: {{ $tasksNamespace }}
+  labels:
+    app.kubernetes.io/name: {{ include "meltano-catalog.name" $ }}-tasks
+    helm.sh/chart: "{{ $.Chart.Name }}-{{ $.Chart.Version }}"
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+automountServiceAccountToken: false
 ---
 {{- end }}
 
@@ -108,22 +139,22 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: {{ $serviceName }}-dataflow-tasks
-subjects:
-- kind: ServiceAccount
-  name: {{ .Values.appService.dataflowTasksServiceAccountName }}
-  namespace: {{ .Values.appService.dataflowTasksNamespace }}
-- kind: ServiceAccount
-  name: {{ .Values.appService.dataflowTasksServiceAccountName }}
-  namespace: {{ .Release.Namespace }}
 {{- /*
-  See comment on the dataflow-config RoleBinding above. The catalog pod is
-  the principal that talks to the tasks namespace (creates the workspace
-  pod, polls its status, etc.), so its actual KSA must be a subject here
-  too. No-op when gcp.enabled is false.
+  Only the catalog may manage task pods. The binding must never name a service
+  account in the tasks namespace: task pods run user-supplied code, and this
+  role can read, exec into and delete every task pod.
+
+  The catalog runs as the Workload Identity KSA when gcp.enabled, otherwise as
+  dataflowTasksServiceAccountName in the release namespace (AWS/Azure).
 */}}
-{{- if and .Values.gcp.enabled (ne .Values.gcp.serviceAccountName .Values.appService.dataflowTasksServiceAccountName) }}
+subjects:
+{{- if .Values.gcp.enabled }}
 - kind: ServiceAccount
   name: {{ .Values.gcp.serviceAccountName }}
+  namespace: {{ .Release.Namespace }}
+{{- else }}
+- kind: ServiceAccount
+  name: {{ .Values.appService.dataflowTasksServiceAccountName }}
   namespace: {{ .Release.Namespace }}
 {{- end }}
 

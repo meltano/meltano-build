@@ -53,6 +53,21 @@ appService:
       value: "bert"
     - name: ELASTICSEARCH_HOST
       value: "search"
+  #
+  # Task pods run customer code, so they are isolated from the Kubernetes API.
+  #
+  # Service account the task pods run as. It is created in dataflowTasksNamespace
+  # with no RoleBinding and automountServiceAccountToken: false. Point the task
+  # launcher at it in the application properties, per account:
+  #   meltano.cloud.task.platform.kubernetes.accounts.<account>.task-service-account-name=meltano-tasks
+  # Empty skips creating it.
+  dataflowTasksPodServiceAccountName: meltano-tasks
+  # Pod Security Admission labels on dataflowTasksNamespace. Only applied when the
+  # chart creates that namespace, i.e. it differs from the release namespace.
+  # baseline refuses privileged pods, hostPath, hostNetwork and host PID/IPC.
+  dataflowTasksPodSecurity:
+    enforce: baseline
+    warn: restricted
 
 ingress:
   enabled: true
@@ -104,6 +119,9 @@ gateway:
   # gke-l7-global-external-managed is the recommended Global External
   # Application LB; gke-l7-gxlb is the equivalent classic path.
   className: gke-l7-global-external-managed
+  # Name of a Cloud Armor security policy (created in GCP) to attach to the
+  # catalog backend via a GCPBackendPolicy. Empty attaches none.
+  securityPolicy: ""
   # Annotations on the Gateway resource (GKE-specific config):
   #   networking.gke.io/certmap:   <cert-map-name>
   #   networking.gke.io/static-ip: <static-ip-resource-name>
