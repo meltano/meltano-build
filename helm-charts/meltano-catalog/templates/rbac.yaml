@@ -108,10 +108,9 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: {{ $serviceName }}-dataflow-tasks
+# Only the catalog (in the release namespace) manages task pods, so only its
+# service accounts are subjects here.
 subjects:
-- kind: ServiceAccount
-  name: {{ .Values.appService.dataflowTasksServiceAccountName }}
-  namespace: {{ .Values.appService.dataflowTasksNamespace }}
 - kind: ServiceAccount
   name: {{ .Values.appService.dataflowTasksServiceAccountName }}
   namespace: {{ .Release.Namespace }}
