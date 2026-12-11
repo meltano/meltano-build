@@ -216,7 +216,7 @@ gcp:
 # appService.dataflowTasksNamespace, under its env var name, for the task
 # account's secretRefs.
 taskSecrets: {}
-#  SPRING_DATASOURCE_PASSWORD: persistence_catalog_pass
+#  PERSISTENCE_CATALOG_PASSWORD: persistence_catalog_pass
 #  MATATIKA_ENCRYPTOR_PASSWORD: encryptor_pass
 
 # Google Managed Prometheus scrape of the catalog's JVM metrics (memory incl.
