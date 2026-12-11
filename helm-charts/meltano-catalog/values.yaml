@@ -211,6 +211,14 @@ gcp:
   secrets: {}
   #  persistence_catalog_pass: meltanocloud-staging-db-app-password
 
+# Env var name → app secret key, for task pods. The chart copies each key with
+# External Secrets Operator into "<release>-task-secrets" in
+# appService.dataflowTasksNamespace, under its env var name, for the task
+# account's secretRefs.
+taskSecrets: {}
+#  PERSISTENCE_CATALOG_PASSWORD: persistence_catalog_pass
+#  MATATIKA_ENCRYPTOR_PASSWORD: encryptor_pass
+
 # Google Managed Prometheus scrape of the catalog's JVM metrics (memory incl.
 # Metaspace, classes, GC, threads, Hikari, executors). The catalog serves them on
 # `port` at /metrics, separate from actuator, so the public actuator endpoints are
